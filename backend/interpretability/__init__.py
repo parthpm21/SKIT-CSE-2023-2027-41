@@ -19,6 +19,16 @@ from backend.interpretability.image_integration import (
     explain_image,
     unpad_and_resize_heatmap,
 )
+from backend.interpretability.video_frame_extractor import (
+    ExtractedFrame,
+    FrameDecodeError,
+    InvalidVideoError,
+    UnsupportedVideoFormatError,
+    VideoExtractionResult,
+    VideoFrameExtractionError,
+    VideoFrameExtractor,
+    extract_video_frames,
+)
 
 __all__ = [
     "compute_gradcam_heatmap",
@@ -31,4 +41,12 @@ __all__ = [
     "ImageInterpretabilityPipeline",
     "explain_image",
     "unpad_and_resize_heatmap",
+    "ExtractedFrame",
+    "FrameDecodeError",
+    "InvalidVideoError",
+    "UnsupportedVideoFormatError",
+    "VideoExtractionResult",
+    "VideoFrameExtractionError",
+    "VideoFrameExtractor",
+    "extract_video_frames",
 ]
