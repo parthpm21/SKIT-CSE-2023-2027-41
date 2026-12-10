@@ -29,6 +29,12 @@ from backend.interpretability.video_frame_extractor import (
     VideoFrameExtractor,
     extract_video_frames,
 )
+from backend.interpretability.video_frame_analyzer import (
+    AnalyzedFrame,
+    VideoFrameAnalysisResult,
+    VideoFrameAnalyzer,
+    analyze_video_frames,
+)
 
 __all__ = [
     "compute_gradcam_heatmap",
@@ -49,4 +55,8 @@ __all__ = [
     "VideoFrameExtractionError",
     "VideoFrameExtractor",
     "extract_video_frames",
+    "AnalyzedFrame",
+    "VideoFrameAnalysisResult",
+    "VideoFrameAnalyzer",
+    "analyze_video_frames",
 ]
