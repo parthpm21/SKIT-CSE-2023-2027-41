@@ -30,30 +30,22 @@ log = logging.getLogger("fusion.build_dataset")
 
 def extract_image_input(path: str, sample_id: str, num_dire_steps: int = 15) -> FusionInput:
     """Run the image branches (CLIP:ViT probe + DDIM/DIRE) on one image file."""
-    from backend.inference.clip_dire_service import clip_dire_service
+    from backend.fusion.feature_extractor import ExtractionConfig, MultiBranchFeatureExtractor
 
-    clip_res = clip_dire_service.clip_probe.probe(path)
-    dire_res = clip_dire_service.dire_analyzer.analyze(path, num_steps=num_dire_steps)
-    return build_fusion_input(sample_id, clip_result=clip_res, dire_result=dire_res)
+    extractor = MultiBranchFeatureExtractor(
+        config=ExtractionConfig(num_dire_steps=num_dire_steps)
+    )
+    return extractor.extract_image(path, sample_id).fusion_input
 
 
 def extract_video_input(path: str, sample_id: str, num_frames: int = 16) -> FusionInput:
     """Run the video branches (backbone embeddings/scores + noise fingerprint) on one clip."""
-    from backend.ingestion.preprocessing import preprocess_video_file
-    from backend.inference.face_aligner import video_face_pipeline
-    from backend.inference.video_backbone import dual_stream_backbone
-    from backend.inference.noise_fingerprint import noise_fingerprint_extractor
+    from backend.fusion.feature_extractor import ExtractionConfig, MultiBranchFeatureExtractor
 
-    frames = preprocess_video_file(path, num_frames=num_frames)
-    if frames.shape[0] == 0:
-        raise ValueError(f"no frames could be read from {path}")
-    aligned = video_face_pipeline.process_frames(frames).aligned_frames
-    spatial = dual_stream_backbone.predict_video_sequence(aligned)
-    noise = noise_fingerprint_extractor.analyze_sequence(aligned)
-    return build_fusion_input(
-        sample_id, frame_embeddings=spatial.frame_embeddings, frame_scores=spatial.frame_scores,
-        noise_result=noise,
+    extractor = MultiBranchFeatureExtractor(
+        config=ExtractionConfig(num_frames=num_frames)
     )
+    return extractor.extract_video(path, sample_id).fusion_input
 
 
 def build_from_manifest(
@@ -94,6 +86,79 @@ def build_from_manifest(
 
     write_jsonl(samples, out_path)
     return stats
+
+
+def build_dataset_with_summary(
+    manifest_path,
+    out_path,
+    limit: Optional[int] = None,
+    split: Optional[str] = None,
+    deduplicate: bool = True,
+    image_extractor: Callable[[str, str], FusionInput] = extract_image_input,
+    video_extractor: Callable[[str, str], FusionInput] = extract_video_input,
+) -> Dict[str, object]:
+    """Build a JSONL dataset from a manifest with optional split filtering, deduplication, and summary."""
+    entries = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    if split is not None:
+        entries = [e for e in entries if e.get("split") == split]
+    if limit is not None:
+        entries = entries[:limit]
+
+    samples, seen_ids = [], set()
+    summary: Dict[str, object] = {
+        "written": 0,
+        "skipped_missing": 0,
+        "skipped_error": 0,
+        "skipped_duplicate": 0,
+        "by_media_type": {"image": 0, "video": 0},
+        "by_label": {"real": 0, "fake": 0},
+    }
+
+    for entry in entries:
+        sid = entry["sample_id"]
+        if deduplicate and sid in seen_ids:
+            summary["skipped_duplicate"] = int(summary["skipped_duplicate"]) + 1
+            continue
+        path = entry["file_path"]
+        if not Path(path).exists():
+            log.warning("missing file, skipped: %s", path)
+            summary["skipped_missing"] = int(summary["skipped_missing"]) + 1
+            continue
+
+        verdict = 1 if entry["label"] == "fake" else 0
+        try:
+            if entry["media_type"] == "image":
+                fi = image_extractor(path, sid)
+                sample = FusionSample(
+                    fi,
+                    verdict,
+                    pixel_mask=weak_pixel_mask(verdict),
+                    source=entry.get("dataset_origin", ""),
+                )
+            else:
+                fi = video_extractor(path, sid)
+                sample = FusionSample(
+                    fi,
+                    verdict,
+                    frame_labels=weak_frame_labels(verdict, len(fi.video.frame_scores)),
+                    source=entry.get("dataset_origin", ""),
+                )
+        except Exception as exc:
+            log.warning("extraction failed for %s: %s", path, exc)
+            summary["skipped_error"] = int(summary["skipped_error"]) + 1
+            continue
+
+        seen_ids.add(sid)
+        samples.append(sample)
+        summary["written"] = int(summary["written"]) + 1
+        media_counts = summary["by_media_type"]
+        media_counts[entry["media_type"]] = media_counts.get(entry["media_type"], 0) + 1
+        label_key = "fake" if verdict == 1 else "real"
+        label_counts = summary["by_label"]
+        label_counts[label_key] = label_counts.get(label_key, 0) + 1
+
+    write_jsonl(samples, out_path)
+    return summary
 
 
 def main() -> None:
