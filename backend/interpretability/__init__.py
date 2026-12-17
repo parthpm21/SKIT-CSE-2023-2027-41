@@ -35,6 +35,11 @@ from backend.interpretability.video_frame_analyzer import (
     VideoFrameAnalyzer,
     analyze_video_frames,
 )
+from backend.interpretability.video_interpretability import (
+    VideoInterpretabilityIntegration,
+    VideoInterpretabilityResult,
+    explain_video,
+)
 
 __all__ = [
     "compute_gradcam_heatmap",
@@ -59,4 +64,7 @@ __all__ = [
     "VideoFrameAnalysisResult",
     "VideoFrameAnalyzer",
     "analyze_video_frames",
+    "VideoInterpretabilityIntegration",
+    "VideoInterpretabilityResult",
+    "explain_video",
 ]
