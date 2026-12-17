@@ -110,3 +110,34 @@ def test_real_extractors_end_to_end(tmp_path):
     w.release()
     fv = extract_video_input(str(vid), "vid", num_frames=6)
     assert len(fv.video.frame_scores) == len(fv.video.frame_embeddings) == len(fv.noise.frame_noise_energies)
+
+
+@pytest.mark.unit
+class TestDatasetBuilderSummary:
+    def test_split_filter_deduplication_and_summary(self, tmp_path):
+        from backend.fusion.training.build_dataset import build_dataset_with_summary
+
+        img = tmp_path / "a.png"
+        img.write_bytes(b"x")
+        vid = tmp_path / "b.mp4"
+        vid.write_bytes(b"x")
+
+        manifest = write_manifest(tmp_path, [
+            {"sample_id": "s1", "media_type": "image", "label": "fake", "file_path": str(img), "split": "train"},
+            {"sample_id": "s1", "media_type": "image", "label": "fake", "file_path": str(img), "split": "train"},
+            {"sample_id": "s2", "media_type": "video", "label": "real", "file_path": str(vid), "split": "train"},
+            {"sample_id": "s3", "media_type": "image", "label": "real", "file_path": str(img), "split": "val"},
+        ])
+        out = tmp_path / "train.jsonl"
+        summary = build_dataset_with_summary(
+            manifest,
+            out,
+            split="train",
+            image_extractor=fake_image_extractor,
+            video_extractor=fake_video_extractor,
+        )
+        assert summary["written"] == 2
+        assert summary["skipped_duplicate"] == 1
+        assert summary["by_media_type"] == {"image": 1, "video": 1}
+        assert summary["by_label"] == {"real": 1, "fake": 1}
+        assert len(read_jsonl(out)) == 2
