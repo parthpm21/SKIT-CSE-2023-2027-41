@@ -40,6 +40,13 @@ from backend.interpretability.video_interpretability import (
     VideoInterpretabilityResult,
     explain_video,
 )
+from backend.interpretability.trust_score import (
+    TrustScoreEngine,
+    TrustScoreResult,
+    compute_image_trust_score,
+    compute_trust_score,
+    compute_video_trust_score,
+)
 
 __all__ = [
     "compute_gradcam_heatmap",
@@ -67,4 +74,9 @@ __all__ = [
     "VideoInterpretabilityIntegration",
     "VideoInterpretabilityResult",
     "explain_video",
+    "TrustScoreEngine",
+    "TrustScoreResult",
+    "compute_image_trust_score",
+    "compute_trust_score",
+    "compute_video_trust_score",
 ]
