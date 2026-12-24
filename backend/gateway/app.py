@@ -7,7 +7,7 @@ Sprint 1: Test-framework setup for the ingestion gateway
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routes import health, ingest, manifest, validate
+from .routes import health, ingest, interpretability, manifest, validate
 
 
 def create_app() -> FastAPI:
@@ -34,6 +34,7 @@ def create_app() -> FastAPI:
     app.include_router(ingest.router)
     app.include_router(validate.router)
     app.include_router(manifest.router)
+    app.include_router(interpretability.router)
 
     from backend.ingestion.routes import router as ingestion_router
     app.include_router(ingestion_router)

@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -12,12 +13,15 @@ import {
   CheckCircle2,
   Lock,
   ChevronDown,
+  AlertCircle,
   Lightbulb,
 } from "lucide-react";
 
 import AnalysisControls from "../components/uploads/AnalysisControls";
 import AnalysisProgress from "../components/uploads/AnalysisProgress";
 import Footer from "../components/common/Footer";
+import { analyzeMedia } from "../services/api";
+import { validateMediaFile } from "../utils/analysisHelpers";
 
 
 const checkFeatures = [
@@ -102,6 +106,7 @@ function Analyze() {
   const [file, setFile] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [fileError, setFileError] = useState("");
   const [previewUrl, setPreviewUrl] = useState(null);
 
@@ -111,6 +116,17 @@ function Analyze() {
     "explainability",
   ]);
 
+  const previewUrl = useMemo(
+    () => (file ? URL.createObjectURL(file) : ""),
+    [file]
+  );
+
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  const handleStartAnalysis = async () => {
     useEffect(() => {
     if (!file) {
         return;
@@ -132,12 +148,44 @@ function Analyze() {
   const handleStartAnalysis = () => {
     if (!file || selectedOptions.length === 0) return;
 
+    const validation = validateMediaFile(file);
+    if (!validation.valid) {
+      setErrorMessage(validation.error);
+      return;
+    }
+
+    setErrorMessage("");
     setIsAnalyzing(true);
+
+    try {
+      const analysisResult = await analyzeMedia(file);
+      navigate("/results", {
+        state: {
+          file,
+          selectedOptions,
+          analysisResult,
+        },
+      });
+    } catch (err) {
+      setErrorMessage(
+        err?.message || "Analysis failed. Please verify the file and try again."
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
     const handleFile = (selectedFile) => {
     if (!selectedFile) return;
 
+    const validation = validateMediaFile(selectedFile);
+    if (!validation.valid) {
+      setFile(null);
+      setErrorMessage(validation.error);
+      return;
+    }
+
+    setErrorMessage("");
     setFileError("");
 
     const maxSize = 50 * 1024 * 1024;
@@ -173,13 +221,15 @@ function Analyze() {
   const handleFileInput = (e) => {
     const selectedFile = e.target.files[0];
     handleFile(selectedFile);
+    e.target.value = "";
   };
 
   const removeFile = () => {
     setFile(null);
+    setErrorMessage("");
   };
 
-  const isVideo = file?.type.startsWith("video/");
+  const isVideo = validateMediaFile(file).mediaType === "video";
 
   return (
     <div className="flex min-h-screen flex-col bg-[#faf9fc]">
@@ -187,14 +237,9 @@ function Analyze() {
         {isAnalyzing ? (
             <AnalysisProgress
                 selectedOptions={selectedOptions}
-                onComplete={() => {
-                navigate("/results", {
-                    state: {
-                        file,
-                        selectedOptions,
-                    },
-                 });
-                }}
+                mediaType={isVideo ? "video" : "image"}
+                fileName={file?.name}
+                status="processing"
             />
         ) : (
 
@@ -224,6 +269,16 @@ function Analyze() {
 
                 {/* Upload Card */}
                 <div className="mt-12 rounded-[2rem] border border-gray-100 bg-white p-5 shadow-xl shadow-gray-200/40 md:p-8">
+
+                {errorMessage && (
+                  <div
+                    role="alert"
+                    className="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                  >
+                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
+                    <p>{errorMessage}</p>
+                  </div>
+                )}
 
                 {!file ? (
                     <div
@@ -368,12 +423,14 @@ function Analyze() {
 
                         {isVideo ? (
                         <video
+                            src={previewUrl || undefined}
                             src={previewUrl}
                             controls
                             className="max-h-[500px] w-full object-contain"
                         />
                         ) : (
                         <img
+                            src={previewUrl || undefined}
                             src={previewUrl}
                             alt="Selected media preview"
                             className="max-h-[500px] w-full object-contain"
