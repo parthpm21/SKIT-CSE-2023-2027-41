@@ -40,6 +40,31 @@ function AnalysisProgress({
       : steps;
 
   const isFailed = status === "error" || Boolean(error);
+  
+  const activeSteps = steps.filter((step) =>
+    selectedOptions.includes(step.id)
+  );
+  
+  const isComplete =
+    activeSteps.length > 0 && currentStep === activeSteps.length;
+
+  useEffect(() => {
+    if (currentStep < activeSteps.length) {
+      const timer = setTimeout(() => {
+        setCurrentStep((current) => current + 1);
+      }, 1800);
+
+      return () => clearTimeout(timer);
+    }
+
+    if (isComplete) {
+      const timer = setTimeout(() => {
+        onComplete();
+      }, 1200);
+
+      return () => clearTimeout(timer);
+    }
+  }, [currentStep, activeSteps.length, onComplete, isComplete]);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -55,6 +80,15 @@ function AnalysisProgress({
             ) : (
               <ScanSearch className="h-8 w-8 text-purple-600" />
             )}
+              isComplete ? "bg-green-100" : "bg-purple-100"
+            }`}
+          >
+            {isComplete ? (
+              <CheckCircle2 className="h-8 w-8 text-green-600" />
+            ) : (
+              <ScanSearch className="h-8 w-8 text-purple-600" />
+            )}
+
           </div>
 
           <p className="mt-6 text-sm font-semibold uppercase tracking-wider text-purple-600">
@@ -73,7 +107,15 @@ function AnalysisProgress({
               : `Running the backend ${
                   mediaType === "video" ? "video frame extraction and " : ""
                 }interpretability pipeline${fileName ? ` for ${fileName}` : ""}.`}
+            {isComplete ? "Analysis Complete" : "Analyzing Your Media"}
+          </h2>
+
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-gray-500">
+            {isComplete
+              ? "Your forensic analysis is complete. Preparing your results report..."
+              : "Our forensic pipeline is inspecting your media and preparing explainable evidence."}
           </p>
+
         </div>
 
         <div className="mt-10 space-y-4">
@@ -121,6 +163,16 @@ function AnalysisProgress({
           <div className="mb-2 flex items-center justify-between text-xs font-medium text-gray-500">
             <span>Processing status</span>
             <span>{isFailed ? "Stopped" : "Waiting for backend response..."}</span>
+            <span>Analysis progress</span>
+            <span>
+              {isComplete
+                ? 100
+                : Math.min(
+                    Math.round((currentStep / activeSteps.length) * 100),
+                    100
+                  )}
+              %
+            </span>
           </div>
 
           <div className="h-2 overflow-hidden rounded-full bg-gray-100">
@@ -130,6 +182,19 @@ function AnalysisProgress({
                   ? "w-full bg-red-500"
                   : "w-2/3 animate-pulse bg-purple-600"
               }`}
+              className="h-full rounded-full bg-purple-600 transition-all duration-700"
+              style={{
+               
+                width: `${
+                  isComplete
+                    ? 100
+                    : Math.min(
+                        (currentStep / activeSteps.length) * 100,
+                        100
+                      )
+                }%`,
+
+              }}
             />
           </div>
         </div>

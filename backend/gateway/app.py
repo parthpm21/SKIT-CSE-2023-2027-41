@@ -36,6 +36,16 @@ def create_app() -> FastAPI:
     app.include_router(manifest.router)
     app.include_router(interpretability.router)
 
+    from backend.ingestion.routes import router as ingestion_router
+    app.include_router(ingestion_router)
+
+    from fastapi.responses import RedirectResponse
+
+    @app.get("/", include_in_schema=False)
+    def root():
+        """Redirects root visitor to interactive Swagger UI documentation."""
+        return RedirectResponse(url="/docs")
+
     return app
 
 
