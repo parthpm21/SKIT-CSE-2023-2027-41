@@ -140,3 +140,63 @@ test("checkBackendHealth calls /health endpoint", async () => {
   assert.ok(calledUrl.endsWith("/health"));
   assert.equal(res.status, "healthy");
 });
+
+test("formatTrustScoreSummary handles scoring_deferred, failed, and error honestly", () => {
+  const deferred = formatTrustScoreSummary({
+    trust_score: null,
+    verdict: "inconclusive",
+    status: "scoring_deferred",
+    explanation: "Formula deferred.",
+  });
+  assert.equal(deferred.hasNumericScore, false);
+  assert.equal(deferred.displayScore, "Unavailable");
+  assert.equal(deferred.displayVerdict, "Inconclusive");
+  assert.equal(deferred.statusLabel, "Scoring Deferred");
+
+  const failed = formatTrustScoreSummary({
+    trust_score: null,
+    verdict: "inconclusive",
+    status: "failed",
+    explanation: "All frames failed.",
+  });
+  assert.equal(failed.hasNumericScore, false);
+  assert.equal(failed.statusLabel, "Failed");
+
+  const errored = formatTrustScoreSummary({
+    trust_score: Number.NaN,
+    verdict: "inconclusive",
+    status: "error",
+    explanation: "Pipeline error.",
+  });
+  assert.equal(errored.hasNumericScore, false);
+  assert.equal(errored.displayScore, "Unavailable");
+  assert.equal(errored.statusLabel, "Error");
+});
+
+test("validateMediaFile accepts uppercase supported extensions and rejects unknown ones", () => {
+  assert.deepEqual(
+    validateMediaFile({ name: "VIDEO.MP4", type: "", size: 2048 }),
+    { valid: true, mediaType: "video", error: null }
+  );
+  assert.deepEqual(
+    validateMediaFile({ name: "PHOTO.JPG", type: "", size: 512 }),
+    { valid: true, mediaType: "image", error: null }
+  );
+  assert.equal(
+    validateMediaFile({ name: "ARCHIVE.ZIP", type: "application/zip", size: 512 }).valid,
+    false
+  );
+});
+
+test("analyzeMedia surfaces network failure cleanly without fabricating results", async () => {
+  const failingFetch = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const file = new Blob(["abc"], { type: "image/png" });
+  Object.defineProperty(file, "name", { value: "sample.png" });
+
+  await assert.rejects(
+    () => analyzeMedia(file, {}, failingFetch),
+    /Unable to reach the TruthLens backend/
+  );
+});
