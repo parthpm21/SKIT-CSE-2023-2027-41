@@ -175,9 +175,10 @@ class TestMockModelInterpretability:
         mock_engine = MagicMock(spec=GradCAMEngine)
         mock_engine.is_available.return_value = True
 
-        # Generate distinct heatmaps per call
+        # Generate distinct heatmaps per call (supports both torch.Tensor and np.ndarray)
         def mock_generate(input_tensor, target_class=None, target_size=None):
-            val = float(np.mean(input_tensor))
+            arr = input_tensor.detach().cpu().numpy() if hasattr(input_tensor, "detach") else input_tensor
+            val = float(np.mean(arr))
             return np.full((224, 224), fill_value=val, dtype=np.float32)
 
         mock_engine.generate_heatmap.side_effect = mock_generate
@@ -205,7 +206,8 @@ class TestMockModelInterpretability:
         mock_engine.is_available.return_value = True
 
         def mock_generate_with_failure(input_tensor, target_class=None, target_size=None):
-            val = float(np.mean(input_tensor))
+            arr = input_tensor.detach().cpu().numpy() if hasattr(input_tensor, "detach") else input_tensor
+            val = float(np.mean(arr))
             # Simulate failure on frame index 1 (val approx 0.2)
             if np.isclose(val, 0.2, atol=1e-2):
                 raise RuntimeError("Simulated target layer backward pass failure on frame 1")
